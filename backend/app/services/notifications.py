@@ -10,6 +10,7 @@
 """
 
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -20,12 +21,17 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.notification import NotificationLog
+from app.models.user import User
 from app.services import notification_events
 
 logger = logging.getLogger(__name__)
 
-MAX_ATTEMPTS = 3
+# Первая попытка + 3 retry (5 с → 15 с → 45 с), как в спецификации TG §4.3.
+MAX_ATTEMPTS = 4
 BACKOFF_SECONDS = (5, 15, 45)
+# Периодический воркер подхватывает записи, у которых наступил next_retry_at,
+# даже если новых событий в приложении нет.
+DISPATCH_INTERVAL_SECONDS = 5
 
 # Постоянные ошибки Telegram: повторять бессмысленно
 _PERMANENT_ERROR_MARKERS = (
@@ -37,6 +43,13 @@ _PERMANENT_ERROR_MARKERS = (
 )
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tg-notify")
+
+# Один диспетчер на процесс: не даём фоновому воркеру и executor'у
+# одновременно отправить одну и ту же запись.
+_dispatch_lock = threading.Lock()
+_worker_lock = threading.Lock()
+_worker_stop = threading.Event()
+_worker_thread: threading.Thread | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -60,8 +73,14 @@ class TelegramNotificationGateway(notification_events.DatabaseNotificationGatewa
 
 
 def install() -> None:
-    """Подключает доставку к интеграционному слою 4.6.2."""
+    """Подключает доставку к интеграционному слою 4.6.2 и запускает retry-воркер."""
     notification_events.set_notification_gateway(TelegramNotificationGateway())
+    start_worker()
+
+
+def shutdown() -> None:
+    """Останавливает фоновый воркер при завершении приложения."""
+    stop_worker()
 
 
 # --------------------------------------------------------------------------- #
@@ -133,6 +152,19 @@ def process_notification(db: Session, log: NotificationLog) -> NotificationLog:
         db.commit()
         return log
 
+    # Пока запись ждала retry, пользователь мог отвязать Telegram или
+    # выключить уведомления. Не отправляем на устаревший chat_id.
+    recipient = db.get(User, log.recipient_id)
+    if (
+        recipient is None
+        or not recipient.notifications_enabled
+        or recipient.telegram_id != log.telegram_chat_id
+    ):
+        log.status = "skipped"
+        log.last_error = "Получатель отключил уведомления или отвязал Telegram"
+        db.commit()
+        return log
+
     ok, error, retry_after = _send_telegram_message(log.telegram_chat_id, log.message_text)
 
     # Fallback: Telegram не смог разобрать HTML -> пробуем plain-text
@@ -193,10 +225,48 @@ def send_due_notifications(limit: int = 50) -> int:
 
 
 def _safe_send_due() -> None:
+    # Воркер и executor не должны одновременно разбирать одну очередь.
+    if not _dispatch_lock.acquire(blocking=False):
+        return
     try:
         send_due_notifications()
     except Exception:  # noqa: BLE001 - фоновая задача не должна падать
         logger.exception("Сбой фоновой отправки Telegram-уведомлений")
+    finally:
+        _dispatch_lock.release()
+
+
+def _worker_loop() -> None:
+    while not _worker_stop.wait(DISPATCH_INTERVAL_SECONDS):
+        _safe_send_due()
+
+
+def start_worker() -> None:
+    """Запускает периодический воркер retry (идемпотентно)."""
+    global _worker_thread
+    with _worker_lock:
+        if _worker_thread is not None and _worker_thread.is_alive():
+            return
+        _worker_stop.clear()
+        _worker_thread = threading.Thread(
+            target=_worker_loop,
+            name="tg-notify-worker",
+            daemon=True,
+        )
+        _worker_thread.start()
+
+
+def stop_worker() -> None:
+    """Останавливает воркер; ждёт завершения текущей итерации."""
+    global _worker_thread
+    with _worker_lock:
+        _worker_stop.set()
+        thread = _worker_thread
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=5)
+    with _worker_lock:
+        if _worker_thread is thread:
+            _worker_thread = None
 
 
 def schedule_dispatch() -> None:

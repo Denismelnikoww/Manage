@@ -2,7 +2,7 @@
 
 **Задача:** [[wbs-4-6-2|4.6.2. [Backend] Связывание backend-модулей: Auth, работы, статусы, отчёты и Telegram; проверка передачи событий и прав.]]
 **Ветка:** `feature/4.6.2-backend-integration`
-**Статус:** интеграционный слой готов; реальная доставка Telegram ожидает WBS 4.5.3.
+**Статус:** интеграционный слой готов; реальная доставка Telegram подключена из WBS 4.5.3.
 
 ---
 
@@ -13,7 +13,7 @@
 | **4.6.2** | Интеграция | Определяет, **когда**, **кому** и **какое** событие отправить; связывает Auth, работы, статусы, отчёты и Telegram. |
 | **4.5.3** | Доставка | Реализует bind API, отправку в Telegram Bot API, retry, очередь. |
 
-4.6.2 не дублирует 4.5.3: бизнес-сервисы формируют событие и передают его в `NotificationGateway`. Реализация gateway подключается отдельно.
+4.6.2 не дублирует 4.5.3: бизнес-сервисы формируют событие и передают его в `NotificationGateway`. В `main.lifespan` вызывается `notifications.install()`, который подключает `TelegramNotificationGateway` и запускает периодический retry-воркер.
 
 ---
 
@@ -134,7 +134,7 @@ notification_events.set_notification_gateway(TelegramNotificationGateway(...))
 | Обращение к несуществующей сдаче | `404` |
 | Событие при запрещённом переходе | Не создаётся |
 
-Проверки Telegram bind API (`/telegram/internal/bind`, сервисный токен, TTL, повторное использование токена) остаются в зоне 4.5.3.
+Проверки Telegram bind API (`/telegram/internal/bind`, сервисный токен, TTL, повторное использование токена) реализованы в 4.5.3 и покрыты `backend/tests/test_telegram.py`.
 
 ---
 
@@ -152,7 +152,7 @@ notification_events.set_notification_gateway(TelegramNotificationGateway(...))
 - запрещённый переход не создаёт событие;
 - сбой gateway не ломает upload и смену статуса.
 
-Полный прогон backend: **99 passed**.
+Полный прогон backend: **125 passed** (включая 4.5.3).
 
 ---
 
@@ -162,12 +162,15 @@ notification_events.set_notification_gateway(TelegramNotificationGateway(...))
 - `backend/app/services/reports.py` — `NEW_SUBMISSION`, `NEW_COMMENT`.
 - `backend/app/services/statuses.py` — `STATUS_CHANGED_*`.
 - `backend/tests/test_integration_wbs_462.py` — интеграционные тесты.
+- `backend/app/services/notifications.py` — `TelegramNotificationGateway`, retry-воркер (4.5.3).
+- `backend/app/api/v1/endpoints/telegram.py` — bind/unlink API (4.5.3).
+- `backend/tests/test_telegram.py` — тесты привязки и доставки (4.5.3).
 
 ---
 
 ## 9. Что осталось до закрытия 4.6.2
 
-- [ ] Подключить реальную реализацию 4.5.3 вместо `DatabaseNotificationGateway` (или подтвердить, что она читает `notification_logs`).
+- [x] Подключить реальную реализацию 4.5.3 вместо `DatabaseNotificationGateway`.
 - [ ] Сверить контракты с 4.6.1 (OpenAPI, схемы, коды ошибок).
 - [ ] Прогнать сквозной сценарий с реальным Telegram-ботом.
 - [ ] Обновить статус задачи и RTM после приёмки.

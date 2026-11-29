@@ -1,5 +1,6 @@
 """Тесты Telegram-модуля и доставки уведомлений (WBS 4.5.3)."""
 
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -213,6 +214,19 @@ def test_unlink_clears_telegram():
     assert response.status_code == 204
 
 
+def test_unlink_invalidates_pending_link_token():
+    link = client.post("/api/v1/telegram/link-token", headers=headers(1, "student")).json()
+    assert client.delete("/api/v1/telegram/unlink", headers=headers(1, "student")).status_code == 204
+
+    response = client.post(
+        "/api/v1/telegram/internal/bind",
+        json={"token": link["token"], "chat_id": 555666},
+        headers={"X-Service-Token": "test-service-token"},
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_TOKEN"
+
+
 # --------------------------- gateway / журнал ------------------------------- #
 
 def test_gateway_new_submission_pending_for_teacher():
@@ -414,5 +428,130 @@ def test_skipped_without_bot_token(monkeypatch):
         log = db.get(NotificationLog, log_id)
         notifications.process_notification(db, log)
         assert log.status == "skipped"
+    finally:
+        db.close()
+
+
+def test_process_notification_skips_after_unlink(monkeypatch):
+    log_id = _make_log(chat_id=222)
+    db = db_session()
+    try:
+        db.get(User, 2).telegram_id = None
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(
+        notifications,
+        "_send_telegram_message",
+        lambda *a, **k: pytest.fail("нельзя отправлять после отвязки Telegram"),
+    )
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "skipped"
+        assert log.attempts == 0
+    finally:
+        db.get(User, 2).telegram_id = 222
+        db.commit()
+        db.close()
+
+
+def test_process_notification_skips_when_notifications_disabled(monkeypatch):
+    log_id = _make_log(chat_id=222)
+    db = db_session()
+    try:
+        db.get(User, 2).notifications_enabled = False
+        db.commit()
+    finally:
+        db.close()
+
+    monkeypatch.setattr(
+        notifications,
+        "_send_telegram_message",
+        lambda *a, **k: pytest.fail("нельзя отправлять при выключенных уведомлениях"),
+    )
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "skipped"
+        assert log.attempts == 0
+    finally:
+        db.get(User, 2).notifications_enabled = True
+        db.commit()
+        db.close()
+
+
+def test_send_due_notifications_processes_retry(monkeypatch):
+    db = db_session()
+    try:
+        db.get(User, 2).telegram_id = 222
+        db.get(User, 2).notifications_enabled = True
+        log = NotificationLog(
+            recipient_id=2,
+            submission_id=3,
+            event_type="NEW_COMMENT",
+            message_text="<b>retry</b>",
+            status="retrying",
+            attempts=1,
+            telegram_chat_id=222,
+            next_retry_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+        )
+        db.add(log)
+        db.commit()
+        db.refresh(log)
+        log_id = log.id
+    finally:
+        db.close()
+
+    monkeypatch.setattr(notifications, "SessionLocal", TestingSessionLocal)
+    monkeypatch.setattr(notifications, "_send_telegram_message", lambda *a, **k: (True, None, None))
+
+    assert notifications.send_due_notifications(limit=10) >= 1
+
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        assert log.status == "sent"
+        assert log.sent_at is not None
+    finally:
+        db.close()
+
+
+def test_worker_periodically_dispatches(monkeypatch):
+    called = threading.Event()
+    monkeypatch.setattr(notifications, "_safe_send_due", called.set)
+    monkeypatch.setattr(notifications, "DISPATCH_INTERVAL_SECONDS", 0.05)
+
+    notifications.start_worker()
+    try:
+        assert called.wait(timeout=2)
+    finally:
+        notifications.stop_worker()
+
+
+def test_retry_backoff_sequence(monkeypatch):
+    log_id = _make_log()
+    monkeypatch.setattr(notifications, "_send_telegram_message", lambda *a, **k: (False, "503: down", None))
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        for expected_delay in (5, 15, 45):
+            log.status = "pending"
+            log.next_retry_at = None
+            notifications.process_notification(db, log)
+            assert log.status == "retrying"
+            next_retry = log.next_retry_at
+            if next_retry.tzinfo is None:
+                next_retry = next_retry.replace(tzinfo=timezone.utc)
+            delta = (next_retry - datetime.now(timezone.utc)).total_seconds()
+            assert expected_delay - 1 <= delta <= expected_delay + 2
+
+        log.status = "pending"
+        log.next_retry_at = None
+        notifications.process_notification(db, log)
+        assert log.status == "failed"
     finally:
         db.close()

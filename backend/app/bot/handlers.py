@@ -1,7 +1,7 @@
-"""Хендлеры aiogram3: /start и привязка через backend (WBS 4.5.2).
+"""Хендлеры aiogram3: /start и привязка через backend (WBS 4.5.2/4.5.3).
 
-Вызов POST /telegram/internal/bind реализуется в WBS 4.5.3.
-Пока эндпоинт недоступен — бот отвечает шаблоном недействительной ссылки.
+При валидном deep-link токене бот вызывает
+POST /api/v1/telegram/internal/bind с сервисным токеном.
 """
 
 from __future__ import annotations
