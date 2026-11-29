@@ -9,6 +9,7 @@
 Статус accepted терминальный: любая попытка смены → 409.
 """
 
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
@@ -18,7 +19,10 @@ from app.models.comment import Comment
 from app.models.status_history import SubmissionStatusHistory
 from app.models.submission import SUBMISSION_STATUSES, StudentSubmission
 from app.models.user import User
+from app.services import notification_events
 from app.services.reports import ensure_can_view, get_submission_or_404
+
+logger = logging.getLogger(__name__)
 
 COMMENT_MIN_LENGTH = 5
 COMMENT_MAX_LENGTH = 2000
@@ -76,6 +80,41 @@ def _normalize_comment(raw: str | None, *, required: bool) -> str | None:
             "Комментарий не может быть длиннее %s символов" % COMMENT_MAX_LENGTH,
         )
     return cleaned or None
+
+
+def _notify_status_changed(
+    db: Session,
+    submission: StudentSubmission,
+    from_status: str,
+    to_status: str,
+    comment_text: str | None,
+    actor: User,
+) -> None:
+    """Ставит событие STATUS_CHANGED_*, не ломая уже сохранённый переход."""
+    if to_status not in ("accepted", "needs_work"):
+        return
+
+    try:
+        student = submission.student
+        work = submission.lab_work
+        if student is None or work is None:
+            return
+
+        event = notification_events.StatusChangedEvent(
+            submission_id=submission.id,
+            student_id=student.id,
+            work_number=work.order_num,
+            work_title=work.title,
+            from_status=from_status,
+            to_status=to_status,
+            comment_text=comment_text,
+            teacher_id=actor.id,
+            teacher_name=actor.full_name or actor.email,
+        )
+        notification_events.get_notification_gateway().notify_status_changed(db, event)
+    except Exception:  # noqa: BLE001 - уведомление не должно ломать смену статуса
+        db.rollback()
+        logger.exception("Не удалось поставить уведомление STATUS_CHANGED_*")
 
 
 def change_submission_status(
@@ -160,6 +199,8 @@ def change_submission_status(
 
     db.commit()
     db.refresh(submission)
+
+    _notify_status_changed(db, submission, current, target_status, normalized, user)
     return submission
 
 
