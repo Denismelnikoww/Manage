@@ -281,7 +281,7 @@
 | **Auth (`4.1.2`)** | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`; `id: uuid`, `role` как строка | Реализованы `/auth/register` и `/auth/login`; `id: int`, `role` как объект `RoleResponse {id, code, title}`, поле `telegram_id`; `/auth/me` пока отсутствует | Добавить `/auth/me` в `4.1.3`; согласовать формат `UserResponse` на `4.6.1` |
 | **Works (`4.2.2`)** | Префикс `/labs`, поля `work_number`, `id: uuid`, метод `PUT /labs/{lab_id}` | Реализован префикс `/works`, поля `order_num`, `id: int`, метод `PATCH /works/{work_id}`, обёртка `LabWorkListResponse {total, items}` | Унифицировать маршруты и схемы на задаче [[wbs-4-6-1|4.6.1]] (до интеграции с фронтендом) |
 | **Авторизация в `/works`** | Обязательный `BearerAuth` JWT для всех запросов | В `works.py` временно используется заголовок-заглушка `X-User-Role` | Заменить на реальную проверку JWT в задаче `4.1.3` |
-| **Имена окружения (`.env.example`)** | `LabFlowNotifierBot`, бакет `labflow-submissions` | `TELEGRAM_BOT_USERNAME=LabFlowBot`, `MINIO_BUCKET_REPORTS=labflow-reports` | В документации унифицированы имена из `.env.example` |
+| **Имена окружения (`.env.example`)** | `LabFlowNotifierBot`, бакет `labflow-submissions` | `TELEGRAM_BOT_USERNAME=lab_flowbot`, `MINIO_BUCKET_REPORTS=labflow-reports` | В документации унифицированы имена из `.env.example` |
 
 ---
 

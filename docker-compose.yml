@@ -74,7 +74,7 @@ services:
       MINIO_USE_SSL: "False"
       REPORT_MAX_SIZE_BYTES: ${REPORT_MAX_SIZE_BYTES:-20971520}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-LabFlowBot}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-lab_flowbot}
       TELEGRAM_SERVICE_TOKEN: ${TELEGRAM_SERVICE_TOKEN:-labflow-telegram-service-token-change-me}
       TELEGRAM_LINK_TOKEN_TTL_MINUTES: ${TELEGRAM_LINK_TOKEN_TTL_MINUTES:-10}
     ports:
@@ -96,7 +96,7 @@ services:
         condition: service_healthy
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-LabFlowBot}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-lab_flowbot}
       TELEGRAM_SERVICE_TOKEN: ${TELEGRAM_SERVICE_TOKEN:-labflow-telegram-service-token-change-me}
       BACKEND_INTERNAL_URL: http://backend:8000
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-labflow_user}:${POSTGRES_PASSWORD:-labflow_secret_password}@postgres:5432/${POSTGRES_DB:-labflow_db}
