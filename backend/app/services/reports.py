@@ -1,6 +1,7 @@
 """Бизнес-логика модуля отчётов и комментариев (WBS 4.4.3)."""
 
 import io
+import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import func
@@ -13,7 +14,10 @@ from app.core.storage import build_object_key, get_storage
 from app.models.comment import Comment
 from app.models.report import Report
 from app.models.submission import StudentSubmission
-from app.models.user import User
+from app.models.user import Role, User
+from app.services import notification_events
+
+logger = logging.getLogger(__name__)
 
 UPLOAD_ALLOWED_STATUSES = ("not_started", "in_progress", "needs_work")
 COMMENT_MIN_LENGTH = 5
@@ -48,6 +52,58 @@ def ensure_teacher(user: User) -> None:
     role = user.role.code if user.role else None
     if role != "teacher":
         raise ApiError(403, "FORBIDDEN", "Действие доступно только преподавателю")
+
+
+def _resolve_teacher_ids(db: Session, work) -> tuple[int, ...]:
+    """Получатели NEW_SUBMISSION: автор работы или все активные преподаватели."""
+    creator_id = getattr(work, "creator_id", None)
+    if creator_id:
+        creator = (
+            db.query(User)
+            .filter(User.id == creator_id, User.is_active.is_(True))
+            .first()
+        )
+        if creator is not None:
+            return (creator.id,)
+
+    rows = (
+        db.query(User.id)
+        .join(Role, User.role_id == Role.id)
+        .filter(User.is_active.is_(True), Role.code == "teacher")
+        .all()
+    )
+    return tuple(row[0] for row in rows)
+
+
+def _notify_new_submission(
+    db: Session,
+    submission: StudentSubmission,
+    report: Report,
+    previous_status: str,
+) -> None:
+    """Ставит событие NEW_SUBMISSION, не ломая уже сохранённую загрузку."""
+    try:
+        student = submission.student
+        work = submission.lab_work
+        if student is None or work is None:
+            return
+
+        event = notification_events.NewSubmissionEvent(
+            submission_id=submission.id,
+            student_id=student.id,
+            student_name=student.full_name or student.email,
+            group_name=student.group_name or work.group_name or "—",
+            work_number=work.order_num,
+            work_title=work.title,
+            file_name=report.file_name,
+            submitted_at=submission.submitted_at,
+            is_resubmission=(report.version_number > 1 or previous_status == "needs_work"),
+            teacher_ids=_resolve_teacher_ids(db, work),
+        )
+        notification_events.get_notification_gateway().notify_new_submission(db, event)
+    except Exception:  # noqa: BLE001 - уведомление не должно ломать загрузку
+        db.rollback()
+        logger.exception("Не удалось поставить уведомление NEW_SUBMISSION")
 
 
 def read_upload_limited(upload_file) -> bytes:
@@ -159,6 +215,8 @@ def upload_report(
             "Не удалось сохранить данные отчёта. Попробуйте повторить попытку позже",
         )
 
+    _notify_new_submission(db, submission, report, previous_status)
+
     return report
 
 
@@ -222,6 +280,35 @@ def list_comments(db: Session, user: User, submission: StudentSubmission) -> lis
     )
 
 
+def _notify_new_comment(
+    db: Session,
+    submission: StudentSubmission,
+    comment: Comment,
+    author: User,
+) -> None:
+    """Ставит событие NEW_COMMENT, не ломая уже сохранённый комментарий."""
+    try:
+        student = submission.student
+        work = submission.lab_work
+        if student is None or work is None:
+            return
+
+        event = notification_events.NewCommentEvent(
+            submission_id=submission.id,
+            student_id=student.id,
+            work_number=work.order_num,
+            work_title=work.title,
+            status=submission.status,
+            comment_text=comment.text,
+            teacher_id=author.id,
+            teacher_name=author.full_name or author.email,
+        )
+        notification_events.get_notification_gateway().notify_new_comment(db, event)
+    except Exception:  # noqa: BLE001 - уведомление не должно ломать комментарий
+        db.rollback()
+        logger.exception("Не удалось поставить уведомление NEW_COMMENT")
+
+
 def add_comment(db: Session, user: User, submission: StudentSubmission, text: str) -> Comment:
     ensure_teacher(user)
     cleaned = (text or "").strip()
@@ -243,6 +330,8 @@ def add_comment(db: Session, user: User, submission: StudentSubmission, text: st
     db.add(comment)
     db.commit()
     db.refresh(comment)
+
+    _notify_new_comment(db, submission, comment, user)
     return comment
 
 
