@@ -46,6 +46,8 @@ jobs:
       - name: Wait for CI Pipeline success
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # gh CLI запускается без actions/checkout — репозиторий задаём явно.
+          GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
