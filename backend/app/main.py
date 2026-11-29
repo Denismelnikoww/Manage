@@ -47,7 +47,10 @@ async def lifespan(app: FastAPI):
     notifications_service.install()  # WBS 4.5.3: доставка уведомлений
     seed_roles_on_startup()
     _ensure_storage_bucket()
-    yield
+    try:
+        yield
+    finally:
+        notifications_service.shutdown()
 
 
 app = FastAPI(

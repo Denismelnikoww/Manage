@@ -79,9 +79,12 @@ def internal_bind(
 ) -> User:
     """Погашает одноразовый токен и сохраняет chat_id пользователю."""
     now = datetime.now(timezone.utc)
+    # with_for_update защищает от двух одновременных bind по одному токену:
+    # второй запрос дождётся коммита первого и увидит is_used=True.
     record = (
         db.query(TelegramAuthToken)
         .filter(TelegramAuthToken.token == payload.token)
+        .with_for_update()
         .first()
     )
     expires_at = _as_aware(record.expires_at) if record is not None else None
@@ -135,7 +138,13 @@ def unlink_telegram(
     current_user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> None:
-    """Очищает telegram_id/telegram_username пользователя."""
+    """Очищает telegram_id/telegram_username и гасит неиспользованные токены."""
+    # После отвязки старые deep-link токены не должны позволить привязать
+    # Telegram обратно в течение TTL.
+    db.query(TelegramAuthToken).filter(
+        TelegramAuthToken.user_id == current_user.id,
+        TelegramAuthToken.is_used.is_(False),
+    ).update({"is_used": True})
     current_user.telegram_id = None
     current_user.telegram_username = None
     db.commit()
