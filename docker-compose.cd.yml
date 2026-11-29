@@ -1,0 +1,36 @@
+# ==============================================================================
+# LabFlow — Docker Compose override для CD (WBS 2.2.3)
+#
+# Используется вместе с основным docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.cd.yml up -d --wait
+#
+# Отличия от локального запуска:
+#   - backend/frontend/telegram-bot берутся из GHCR, а не собираются локально;
+#   - frontend получает healthcheck через nginx → backend /health;
+#   - telegram-bot по умолчанию выключен профилем `telegram`
+#     (включается флагом `--profile telegram`, когда готов 4.5.3).
+#
+# Обязательные переменные:
+#   BACKEND_IMAGE  — например, ghcr.io/owner/labflow-backend:<sha>
+#   FRONTEND_IMAGE — например, ghcr.io/owner/labflow-frontend:<sha>
+# ==============================================================================
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+    pull_policy: always
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required}
+    pull_policy: always
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  telegram-bot:
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+    pull_policy: always
+    profiles: ["telegram"]

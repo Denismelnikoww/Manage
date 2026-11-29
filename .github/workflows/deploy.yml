@@ -1,0 +1,416 @@
+# ==============================================================================
+# WBS 2.2.3 — CD через Docker Compose
+#
+# Основной сценарий (работает без постоянного сервера):
+#   push в develop → ждём успешный CI Pipeline → собираем backend/frontend
+#   → пушим в GHCR → поднимаем docker compose на чистом GitHub runner
+#   → health/smoke → гасим окружение.
+#
+# Дополнительно:
+#   workflow_dispatch — ручной запуск (в т.ч. из feature-ветки).
+#   deploy-server — выключенная по умолчанию джоба под будущий тестовый сервер.
+#   Включается repository variable DEPLOY_ENABLED=true.
+# ==============================================================================
+
+name: CD Pipeline
+
+on:
+  push:
+    branches: ["develop"]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: labflow
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # На push в develop не деплоим, пока CI Pipeline не завершится успешно.
+  # Для workflow_dispatch джоба пропускается: ручной запуск — осознанное решение.
+  # ----------------------------------------------------------------------------
+  wait-for-ci:
+    name: wait-for-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    steps:
+      - name: Wait for CI Pipeline success
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 100); do
+            run_json=$(gh run list \
+              --workflow "CI Pipeline" \
+              --commit "$SHA" \
+              --event push \
+              --branch develop \
+              --limit 1 \
+              --json status,conclusion,url)
+            status=$(echo "$run_json" | jq -r '.[0].status // "missing"')
+            conclusion=$(echo "$run_json" | jq -r '.[0].conclusion // ""')
+            run_url=$(echo "$run_json" | jq -r '.[0].url // ""')
+            echo "attempt=${attempt} status=${status} conclusion=${conclusion} run=${run_url}"
+
+            if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
+              echo "CI Pipeline passed"
+              exit 0
+            fi
+            if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
+              echo "::error::CI Pipeline concluded with '${conclusion}' (${run_url})"
+              exit 1
+            fi
+
+            sleep 15
+          done
+
+          echo "::error::Timed out waiting for CI Pipeline"
+          exit 1
+
+  # ----------------------------------------------------------------------------
+  # Сборка и публикация образов в GHCR.
+  # Тег develop обновляется только при запуске из ветки develop,
+  # чтобы ручной запуск из feature-ветки не перезаписал develop-образ.
+  # ----------------------------------------------------------------------------
+  build-images:
+    name: build-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [wait-for-ci]
+    if: ${{ !cancelled() && (needs.wait-for-ci.result == 'success' || needs.wait-for-ci.result == 'skipped') }}
+    outputs:
+      backend_image: ${{ steps.image.outputs.backend_image }}
+      frontend_image: ${{ steps.image.outputs.frontend_image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compute image names and tags
+        id: image
+        run: |
+          set -euo pipefail
+          prefix="${REGISTRY}/$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')/${IMAGE_NAMESPACE}"
+          sha="${GITHUB_SHA}"
+
+          echo "backend_image=${prefix}-backend:${sha}" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=${prefix}-frontend:${sha}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "backend_tags<<EOF"
+            echo "${prefix}-backend:${sha}"
+            if [ "${GITHUB_REF}" = "refs/heads/develop" ]; then
+              echo "${prefix}-backend:develop"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "frontend_tags<<EOF"
+            echo "${prefix}-frontend:${sha}"
+            if [ "${GITHUB_REF}" = "refs/heads/develop" ]; then
+              echo "${prefix}-frontend:develop"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.image.outputs.backend_tags }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: ${{ steps.image.outputs.frontend_tags }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  # ----------------------------------------------------------------------------
+  # Ephemeral CD: чистый runner как тестовая среда.
+  # Проверяем, что docker compose up работает с опубликованными образами,
+  # сервисы проходят healthcheck, а базовый API-сценарий отвечает.
+  # ----------------------------------------------------------------------------
+  smoke-deploy:
+    name: smoke-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [build-images]
+    if: ${{ !cancelled() && needs.build-images.result == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare ephemeral .env
+        env:
+          BACKEND_IMAGE: ${{ needs.build-images.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.build-images.outputs.frontend_image }}
+        run: |
+          set -euo pipefail
+          cat > .env <<EOF
+          APP_ENV=cd
+          DEBUG=False
+          POSTGRES_USER=labflow_user
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          POSTGRES_DB=labflow_db
+          SECRET_KEY=$(openssl rand -hex 32)
+          MINIO_ROOT_USER=minioadmin
+          MINIO_ROOT_PASSWORD=$(openssl rand -hex 16)
+          MINIO_BUCKET_REPORTS=labflow-reports
+          MINIO_PUBLIC_ENDPOINT=http://localhost:9000
+          MINIO_IMAGE=bitnamilegacy/minio:latest
+          TELEGRAM_BOT_TOKEN=1234567890:cd-placeholder
+          TELEGRAM_BOT_USERNAME=LabFlowBot
+          TELEGRAM_SERVICE_TOKEN=$(openssl rand -hex 32)
+          BACKEND_IMAGE=${BACKEND_IMAGE}
+          FRONTEND_IMAGE=${FRONTEND_IMAGE}
+          VITE_API_BASE_URL=/api/v1
+          EOF
+          chmod 600 .env
+
+      - name: Pull images
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml pull postgres minio backend frontend
+
+      - name: Start stack
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml up -d --wait --wait-timeout 180 postgres minio backend frontend
+
+      - name: Smoke checks
+        run: |
+          set -euo pipefail
+
+          echo "Backend health"
+          curl -fsS http://127.0.0.1:8000/health | tee /tmp/backend-health.json
+          echo
+
+          echo "Frontend proxy health"
+          curl -fsS http://127.0.0.1:3000/health | tee /tmp/frontend-health.json
+          echo
+
+          echo "Frontend index"
+          curl -fsS http://127.0.0.1:3000/ | grep -qi '<div id="root">'
+
+          echo "OpenAPI"
+          curl -fsS http://127.0.0.1:8000/api/v1/openapi.json \
+            | jq -e '.info.title == "LabFlow API"' > /dev/null
+
+          echo "Auth + works"
+          EMAIL="cd-smoke-$(date +%s)@example.com"
+          PASSWORD="CdSmokePass123"
+
+          curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/register \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"full_name\":\"CD Smoke\",\"group_name\":\"ВПР42\",\"role\":\"student\"}" \
+            | tee /tmp/register.json
+          echo
+
+          TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | jq -r '.access_token')
+          test -n "$TOKEN"
+          test "$TOKEN" != "null"
+
+          curl -fsS http://127.0.0.1:8000/api/v1/auth/me \
+            -H "Authorization: Bearer $TOKEN" \
+            | jq -e --arg email "$EMAIL" '.email == $email' > /dev/null
+
+          curl -fsS http://127.0.0.1:8000/api/v1/works \
+            -H "Authorization: Bearer $TOKEN" \
+            | jq -e '.items | type == "array"' > /dev/null
+
+          echo "Smoke checks passed"
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml logs --no-color --tail=200 || true
+
+      - name: Stop stack
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml down -v --remove-orphans || true
+
+  # ----------------------------------------------------------------------------
+  # Будущий тестовый сервер. По умолчанию выключена.
+  #
+  # Включение:
+  #   repository variable DEPLOY_ENABLED=true
+  #   secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY
+  #   optional secrets: DEPLOY_PORT
+  #   variables: DEPLOY_PATH (default /opt/labflow), DEPLOY_HEALTH_URL
+  #
+  # На сервере должны быть Docker Compose, git-клон develop и .env.
+  # Для приватных GHCR-пакетов заранее выполните docker login ghcr.io на сервере.
+  # ----------------------------------------------------------------------------
+  deploy-server:
+    name: deploy-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [build-images, smoke-deploy]
+    if: ${{ !cancelled() && vars.DEPLOY_ENABLED == 'true' && needs.build-images.result == 'success' && needs.smoke-deploy.result == 'success' }}
+    concurrency:
+      group: cd-server
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate deploy configuration
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret ${name} is required when vars.DEPLOY_ENABLED=true"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Configure SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          port="${DEPLOY_PORT:-22}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$port" "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy on server
+        id: deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          BACKEND_IMAGE: ${{ needs.build-images.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.build-images.outputs.frontend_image }}
+        run: |
+          set -euo pipefail
+          port="${DEPLOY_PORT:-22}"
+          path="${DEPLOY_PATH:-/opt/labflow}"
+          ssh -p "$port" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "DEPLOY_PATH='$path' BACKEND_IMAGE='$BACKEND_IMAGE' FRONTEND_IMAGE='$FRONTEND_IMAGE' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+
+          if [ ! -f .env ]; then
+            echo "ERROR: .env not found in $DEPLOY_PATH" >&2
+            exit 1
+          fi
+
+          git rev-parse HEAD > .deploy_prev_commit
+          grep -E '^(BACKEND_IMAGE|FRONTEND_IMAGE)=' .env > .deploy_prev_images || true
+
+          git fetch origin develop
+          git checkout -f develop
+          git reset --hard origin/develop
+
+          sed -i '/^BACKEND_IMAGE=/d;/^FRONTEND_IMAGE=/d' .env
+          printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$BACKEND_IMAGE" "$FRONTEND_IMAGE" >> .env
+
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml pull
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml up -d --wait --wait-timeout 180 --remove-orphans
+          REMOTE
+
+      - name: Health check
+        id: health
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DEPLOY_HEALTH_URL:-}" ]; then
+            echo "::warning::DEPLOY_HEALTH_URL is not set; health check skipped"
+            exit 0
+          fi
+
+          port="${DEPLOY_PORT:-22}"
+          for attempt in $(seq 1 36); do
+            if ssh -p "$port" "$DEPLOY_USER@$DEPLOY_HOST" \
+              "curl -fsS '$DEPLOY_HEALTH_URL' >/dev/null"; then
+              echo "Health check passed on attempt ${attempt}"
+              exit 0
+            fi
+            echo "Health check attempt ${attempt} failed; retrying in 5s"
+            sleep 5
+          done
+
+          echo "::error::Health check failed: ${DEPLOY_HEALTH_URL}"
+          exit 1
+
+      - name: Rollback on failure
+        if: ${{ failure() && (steps.deploy.outcome == 'failure' || steps.health.outcome == 'failure') }}
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          port="${DEPLOY_PORT:-22}"
+          path="${DEPLOY_PATH:-/opt/labflow}"
+          ssh -p "$port" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "DEPLOY_PATH='$path' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+
+          if [ ! -s .deploy_prev_commit ]; then
+            echo "ERROR: no previous commit recorded; cannot rollback" >&2
+            exit 1
+          fi
+          if [ ! -s .deploy_prev_images ]; then
+            echo "ERROR: no previous image tags recorded; cannot rollback" >&2
+            exit 1
+          fi
+
+          git reset --hard "$(cat .deploy_prev_commit)"
+          sed -i '/^BACKEND_IMAGE=/d;/^FRONTEND_IMAGE=/d' .env
+          cat .deploy_prev_images >> .env
+
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml pull
+          docker compose -f docker-compose.yml -f docker-compose.cd.yml up -d --wait --wait-timeout 180 --remove-orphans
+          REMOTE
