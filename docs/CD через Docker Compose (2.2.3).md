@@ -11,8 +11,8 @@
 Файл: `.github/workflows/deploy.yml`
 
 1. **Триггер**
-   - `push` в `develop`;
-   - ручной запуск `workflow_dispatch` (можно из feature-ветки).
+   - `push` в `develop` — основной автоматический сценарий;
+   - ручной запуск `workflow_dispatch` — становится доступен после появления workflow в default-ветке (`main`).
 
 2. **wait-for-ci** (только для push в `develop`)
    - ждёт успешного завершения `CI Pipeline` для того же коммита;
@@ -56,6 +56,8 @@
 
 ## Ручной запуск
 
+После появления workflow в default-ветке (`main`):
+
 ```bash
 gh workflow run "CD Pipeline" --ref develop
 gh run list --workflow "CD Pipeline" --limit 5
@@ -64,13 +66,7 @@ gh run watch <run-id>
 
 Или в GitHub: **Actions → CD Pipeline → Run workflow**.
 
-Для проверки из feature-ветки:
-
-```bash
-gh workflow run "CD Pipeline" --ref feature/2.2.3-cd-pipeline
-```
-
-При ручном запуске из feature-ветки тег `develop` не обновляется — только SHA-тег.
+До этого CD запускается автоматически на `push` в `develop`. При ручном запуске из feature-ветки тег `develop` не обновляется — только SHA-тег.
 
 ## Переменные и секреты
 
