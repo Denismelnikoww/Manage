@@ -41,7 +41,7 @@ jobs:
     name: wait-for-ci
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     steps:
       - name: Wait for CI Pipeline success
         env:
