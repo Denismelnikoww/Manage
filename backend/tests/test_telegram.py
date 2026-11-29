@@ -555,3 +555,86 @@ def test_retry_backoff_sequence(monkeypatch):
         assert log.status == "failed"
     finally:
         db.close()
+
+
+# ---------------------- дополнительные негативные сценарии ----------------- #
+
+def test_process_notification_400_chat_not_found_fails(monkeypatch):
+    log_id = _make_log()
+    monkeypatch.setattr(
+        notifications,
+        "_send_telegram_message",
+        lambda *a, **k: (False, "400: Bad Request: chat not found", None),
+    )
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "failed"
+        assert log.attempts == 1
+        assert log.next_retry_at is None
+        assert "chat not found" in (log.last_error or "").lower()
+    finally:
+        db.close()
+
+
+def test_process_notification_network_timeout_schedules_retry(monkeypatch):
+    log_id = _make_log()
+    monkeypatch.setattr(
+        notifications,
+        "_send_telegram_message",
+        lambda *a, **k: (False, "network: timed out", None),
+    )
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "retrying"
+        assert log.attempts == 1
+        next_retry = log.next_retry_at
+        if next_retry.tzinfo is None:
+            next_retry = next_retry.replace(tzinfo=timezone.utc)
+        delta = (next_retry - datetime.now(timezone.utc)).total_seconds()
+        assert 4 <= delta <= 7
+    finally:
+        db.close()
+
+
+def test_process_notification_html_parse_fallback_to_plain_text(monkeypatch):
+    calls = []
+
+    def fake_send(chat_id, text, parse_mode="HTML"):
+        calls.append(parse_mode)
+        if parse_mode == "HTML":
+            return False, "400: Bad Request: can't parse entities: unexpected end tag", None
+        return True, None, None
+
+    log_id = _make_log()
+    monkeypatch.setattr(notifications, "_send_telegram_message", fake_send)
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "sent"
+        assert log.attempts == 1
+        assert calls == ["HTML", None]
+    finally:
+        db.close()
+
+
+def test_process_notification_skips_without_chat_id(monkeypatch):
+    log_id = _make_log(chat_id=None)
+    monkeypatch.setattr(
+        notifications,
+        "_send_telegram_message",
+        lambda *a, **k: pytest.fail("нельзя отправлять без chat_id"),
+    )
+    db = db_session()
+    try:
+        log = db.get(NotificationLog, log_id)
+        notifications.process_notification(db, log)
+        assert log.status == "skipped"
+        assert log.attempts == 0
+        assert "не привязан" in (log.last_error or "").lower()
+    finally:
+        db.close()
