@@ -11,6 +11,7 @@ from app.core.schema_patches import ensure_telegram_user_columns
 from app.core.seed import seed_roles_on_startup
 from app.core.storage import get_storage
 from app.api.v1.api import api_router
+from app.services import notifications as notifications_service
 from app.models import (  # noqa: F401  (нужны для Base.metadata)
     Comment,
     LabWork,
@@ -43,9 +44,13 @@ async def lifespan(app: FastAPI):
     # Initialize DB tables on application startup
     Base.metadata.create_all(bind=engine)
     ensure_telegram_user_columns()
+    notifications_service.install()  # WBS 4.5.3: доставка уведомлений
     seed_roles_on_startup()
     _ensure_storage_bucket()
-    yield
+    try:
+        yield
+    finally:
+        notifications_service.shutdown()
 
 
 app = FastAPI(
