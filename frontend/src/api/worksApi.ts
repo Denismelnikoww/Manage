@@ -51,4 +51,19 @@ export const worksApi = {
             body: JSON.stringify(data),
         });
     },
+
+
+    updateWork: (id: number, data: Partial<CreateWorkRequest>): Promise<WorkResponse> => {
+        return request<WorkResponse>(`/works/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+        });
+    },
+
+    deleteWork: (id: number): Promise<void> => {
+        return request<void>(`/works/${id}`, {
+            method: 'DELETE',
+        });
+    }
 };
+
