@@ -2,6 +2,8 @@ import { request } from './client';
 
 // Типы (полностью совпадают с Pydantic-схемами бэкенда)
 export interface UserResponse {
+    is_telegram_linked: any;
+    telegram_username: React.JSX.Element;
     id: number;
     email: string;
     full_name: string | null;
