@@ -5,13 +5,14 @@ import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.files import FileValidationError, stream_sha256, validate_report_file
 from app.core.storage import build_object_key, get_storage
 from app.models.comment import Comment
+from app.models.lab_work import LabWork
 from app.models.report import Report
 from app.models.submission import StudentSubmission
 from app.models.user import Role, User
@@ -268,6 +269,89 @@ def list_reports(db: Session, user: User, submission: StudentSubmission) -> list
         .order_by(Report.version_number.desc())
         .all()
     )
+
+
+def _latest_reports_by_submission(
+    db: Session,
+    submission_ids: list[int],
+) -> dict[int, Report]:
+    """Возвращает последнюю версию отчёта для каждой сдачи одним запросом."""
+    if not submission_ids:
+        return {}
+
+    reports = (
+        db.query(Report)
+        .filter(Report.submission_id.in_(submission_ids))
+        .order_by(Report.submission_id.asc(), Report.version_number.desc())
+        .all()
+    )
+    latest: dict[int, Report] = {}
+    for report in reports:
+        latest.setdefault(report.submission_id, report)
+    return latest
+
+
+def _submission_to_list_item(
+    submission: StudentSubmission,
+    report: Report | None,
+) -> dict:
+    student = submission.student
+    work = submission.lab_work
+    return {
+        "id": submission.id,
+        "lab_work_id": submission.lab_work_id,
+        "lab_work_title": work.title if work else "",
+        "student_id": submission.student_id,
+        "student_name": (student.full_name or student.email) if student else "",
+        "group_name": student.group_name if student else None,
+        "status": submission.status,
+        "file_name": report.file_name if report else None,
+        "file_size_bytes": report.file_size_bytes if report else None,
+        "submitted_at": submission.submitted_at,
+        "updated_at": submission.updated_at,
+    }
+
+
+def list_submissions(
+    db: Session,
+    user: User,
+    *,
+    lab_id: int | None = None,
+    student_id: int | None = None,
+    status: str | None = None,
+) -> list[dict]:
+    """Ведомость: преподаватель видит все сдачи, студент — только свои."""
+    role = user.role.code if user.role else None
+    if role not in ("teacher", "student"):
+        raise ApiError(403, "FORBIDDEN", "Доступ к списку сдач запрещён")
+
+    query = (
+        db.query(StudentSubmission)
+        .join(LabWork, StudentSubmission.lab_work_id == LabWork.id)
+        .options(
+            joinedload(StudentSubmission.student),
+            joinedload(StudentSubmission.lab_work),
+        )
+        .filter(LabWork.is_deleted.is_(False))
+    )
+
+    if role == "student":
+        # Студент не может запросить чужие сдачи через student_id.
+        query = query.filter(StudentSubmission.student_id == user.id)
+    elif student_id is not None:
+        query = query.filter(StudentSubmission.student_id == student_id)
+
+    if lab_id is not None:
+        query = query.filter(StudentSubmission.lab_work_id == lab_id)
+    if status is not None:
+        query = query.filter(StudentSubmission.status == status)
+
+    submissions = query.order_by(StudentSubmission.id.asc()).all()
+    latest_reports = _latest_reports_by_submission(db, [item.id for item in submissions])
+    return [
+        _submission_to_list_item(submission, latest_reports.get(submission.id))
+        for submission in submissions
+    ]
 
 
 def list_comments(db: Session, user: User, submission: StudentSubmission) -> list[Comment]:

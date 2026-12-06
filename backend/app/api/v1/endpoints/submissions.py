@@ -13,11 +13,13 @@ from app.schemas.report import (
     PresignedDownloadResponse,
     ReportListResponse,
     ReportResponse,
+    SubmissionResponse,
     SubmissionUploadResponse,
 )
 from app.schemas.status import (
     StatusHistoryListResponse,
     StatusHistoryItem,
+    SubmissionStatus,
     SubmissionStatusResponse,
     SubmissionStatusUpdateRequest,
 )
@@ -25,6 +27,38 @@ from app.services import reports as service
 from app.services import statuses as status_service
 
 router = APIRouter()
+
+
+@router.get(
+    "",
+    response_model=list[SubmissionResponse],
+    summary="Получение списка сдач / ведомости группы",
+)
+def get_submissions(
+    current_user: CurrentUser,
+    lab_id: Optional[int] = Query(
+        None,
+        description="Фильтр по лабораторной работе",
+    ),
+    student_id: Optional[int] = Query(
+        None,
+        description="Фильтр по студенту (только для преподавателя)",
+    ),
+    status_filter: Optional[SubmissionStatus] = Query(
+        None,
+        alias="status",
+        description="Фильтр по статусу сдачи",
+    ),
+    db: Session = Depends(get_db),
+) -> list[SubmissionResponse]:
+    """Преподаватель получает ведомость по всем сдачам, студент — только свои."""
+    return service.list_submissions(
+        db,
+        current_user,
+        lab_id=lab_id,
+        student_id=student_id,
+        status=status_filter,
+    )
 
 
 @router.patch(
