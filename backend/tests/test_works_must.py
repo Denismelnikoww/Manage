@@ -246,9 +246,13 @@ def test_tc_work_049_soft_delete(client, db_session: Session, teacher_user, auth
 @pytest.mark.integration
 def test_tc_work_058_timezone_preserved(client, teacher_user, auth_headers, work_payload):
     """TC-WORK-058: дедлайн с +03:00 сохраняется как тот же момент времени (PostgreSQL)."""
+    msk = timezone(timedelta(hours=3))
+    deadline = (datetime.now(timezone.utc) + timedelta(days=30)).replace(
+        microsecond=0
+    ).astimezone(msk)
     payload = {
         **work_payload,
-        "deadline": "2026-12-01T23:59:59+03:00",
+        "deadline": deadline.isoformat(),
     }
     created = client.post(
         "/api/v1/works",
@@ -263,5 +267,5 @@ def test_tc_work_058_timezone_preserved(client, teacher_user, auth_headers, work
     )
     assert details.status_code == 200
     returned = datetime.fromisoformat(details.json()["deadline"].replace("Z", "+00:00"))
-    expected = datetime.fromisoformat("2026-12-01T23:59:59+03:00").astimezone(timezone.utc)
+    expected = deadline.astimezone(timezone.utc)
     assert returned.astimezone(timezone.utc) == expected

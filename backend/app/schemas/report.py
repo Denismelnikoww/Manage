@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.status import SubmissionStatus
+
 
 class ErrorDetail(BaseModel):
     field: str
@@ -37,6 +39,24 @@ class ReportResponse(BaseModel):
 class ReportListResponse(BaseModel):
     total: int
     items: list[ReportResponse]
+
+
+class SubmissionResponse(BaseModel):
+    """Строка ведомости: сдача студента по лабораторной работе."""
+
+    id: int
+    lab_work_id: int
+    lab_work_title: str
+    student_id: int
+    student_name: str
+    group_name: str | None = None
+    status: SubmissionStatus
+    file_name: str | None = None
+    file_size_bytes: int | None = None
+    submitted_at: datetime | None = None
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SubmissionUploadInfo(BaseModel):
