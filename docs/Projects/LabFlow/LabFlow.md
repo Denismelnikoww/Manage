@@ -9,7 +9,7 @@ customFields: []
 teamMembers: []
 savedViews: []
 createdAt: "2026-10-27T18:31:53.969Z"
-updatedAt: "2026-12-06T16:51:24.646Z"
+updatedAt: "2026-12-07T15:59:19.519Z"
 ---
 
 # lucide-app-window LabFlow
