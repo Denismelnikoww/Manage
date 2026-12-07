@@ -18,7 +18,7 @@
             }
           },
           {
-            "id": "51795fb5e22a88da",
+            "id": "f28a1e286a913c02",
             "type": "leaf",
             "state": {
               "type": "pm-project",
@@ -200,8 +200,17 @@
       "project-manager:Управление проектами": false
     }
   },
-  "active": "51795fb5e22a88da",
+  "active": "f28a1e286a913c02",
   "lastOpenFiles": [
+    "docs/Projects/LabFlow/_tasks/wbs-1-1-4.md",
+    "docs/Projects/LabFlow/_tasks/1.1.4.-[pm-+-аналитик]-согласование-матрицы-ролей-и-полномоч.md",
+    "docs/Projects/LabFlow/_tasks/wbs-4-5-6.md",
+    "docs/Projects/LabFlow/_tasks/4.5.6.-[qa]-чек-лист-и-тест-кейсы-доставки-уведомлений,-отка.md",
+    "docs/Проект/Оценка EVM.md",
+    "docs/Projects/LabFlow/_tasks/wbs-4-6-1.md",
+    "docs/Проект/Реестр рисков.md",
+    "docs/Интеграция backend-модулей (4.6.2).md",
+    "docs/Projects/LabFlow/_tasks/4.6.1.-[аналитик---lead-dev]-сверка-openapi-контрактов-и-общ.md",
     "docs/Projects/LabFlow/_tasks/4.6.-интеграция-модулей-и-сквозные-сценарии.md",
     "docs/Projects/LabFlow/_tasks/4.6.3.-[frontend---backend]-сквозная-интеграция-интерфейсов-.md",
     "docs/Projects/LabFlow/_tasks/4.4.-модуль-«отчёты-и-комментарии».md",
@@ -222,15 +231,6 @@
     "docs/Projects/LabFlow/_tasks/wbs-4-6-4.md",
     "docs/Projects/LabFlow/_tasks/wbs-4-6-3.md",
     "docs/Projects/LabFlow/_tasks/wbs-4-6-2.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6-1.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6.md",
-    "docs/Projects/LabFlow/_tasks/4.1.4.-[frontend]-вёрстка-формы-входа-регистрации-по-макету-.md",
-    "docs/Projects/LabFlow/_tasks/4.1.2.-[backend---pm]-проектирование-структуры-таблиц-users-.md",
-    "docs/Projects/LabFlow/_tasks/2.2.4.-[lead-dev]-мониторинг-работоспособности-развёрнутого-.md",
-    "docs/Projects/LabFlow/_tasks/2.2.2.-сценарии-автоматического-запуска-модульного-и-интегра.md",
-    "docs/Projects/LabFlow/_tasks/4.1.-модуль-«аутентификация-и-авторизация».md",
-    "docs/Projects/LabFlow/_tasks/3.1.3.-[аналитик]-описание-api-(openapi-спецификация),-схема.md",
-    "docs/Projects/LabFlow/_tasks/5.1.4.-[qa-+-аналитик]-трассировка-требований-к-тест-кейсам,.md",
     "Без названия 1.base",
     "Без названия.base"
   ]
