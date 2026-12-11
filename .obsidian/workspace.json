@@ -97,7 +97,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 300,
+    "collapsed": true
   },
   "right": {
     "id": "7f0d12702e7d583f",
@@ -113,6 +114,7 @@
             "state": {
               "type": "backlink",
               "state": {
+                "file": "file:C:/Users/lolvo/Downloads/Telegram Desktop/Управление_коммуникацией_и_архитектурное_решение.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -202,6 +204,8 @@
   },
   "active": "f28a1e286a913c02",
   "lastOpenFiles": [
+    "docs/Проект/Управление_коммуникацией.md",
+    "file:C:/Users/lolvo/Downloads/Telegram Desktop/Управление_коммуникацией_и_архитектурное_решение.md",
     "docs/Projects/LabFlow/_tasks/wbs-1-1-4.md",
     "docs/Projects/LabFlow/_tasks/1.1.4.-[pm-+-аналитик]-согласование-матрицы-ролей-и-полномоч.md",
     "docs/Projects/LabFlow/_tasks/wbs-4-5-6.md",
@@ -229,8 +233,6 @@
     "docs/Projects/LabFlow/_tasks/4.3.3.-[frontend]-вёрстка-ui-смены-статуса-(для-преподавател.md",
     "docs/Projects/LabFlow/_tasks/4.5.7.-[qa]-функциональное-тестирование,-баг-репорты,-верифи.md",
     "docs/Projects/LabFlow/_tasks/wbs-4-6-4.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6-3.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6-2.md",
     "Без названия 1.base",
     "Без названия.base"
   ]
