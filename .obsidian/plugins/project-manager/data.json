@@ -120,6 +120,25 @@
       "fields": {},
       "ganttGranularity": "week",
       "nonWorkingDays": {}
+    },
+    "folder:docs/Projects": {
+      "filter": {
+        "conditions": [],
+        "showArchived": false
+      },
+      "activeSavedViewId": null,
+      "sort": [
+        {
+          "key": "status",
+          "dir": "asc"
+        }
+      ],
+      "group": {
+        "field": "status"
+      },
+      "fields": {},
+      "ganttGranularity": "day",
+      "nonWorkingDays": {}
     }
   },
   "defaultFields": {},
