@@ -125,10 +125,7 @@
   "defaultFields": {},
   "scopeViews": {},
   "collapsedTasks": {
-    "docs/Projects/LabFlow/LabFlow.md": [
-      "wbs-1-3",
-      "wbs-1-2"
-    ]
+    "docs/Projects/LabFlow/LabFlow.md": []
   },
   "collapsedProjects": [],
   "showArchivedProjects": false,
