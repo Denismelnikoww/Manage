@@ -336,10 +336,20 @@ def list_submissions(
     )
 
     if role == "student":
-        # Студент не может запросить чужие сдачи через student_id.
+        # Фильтр student_id доступен только преподавателю (матрица прав).
+        if student_id is not None and student_id != user.id:
+            raise ApiError(
+                403,
+                "FORBIDDEN",
+                "Фильтр по студенту доступен только преподавателю",
+            )
         query = query.filter(StudentSubmission.student_id == user.id)
-    elif student_id is not None:
-        query = query.filter(StudentSubmission.student_id == student_id)
+    else:
+        # Преподаватель видит сдачи только своей учебной группы
+        if user.group_name:
+            query = query.filter(LabWork.group_name == user.group_name)
+        if student_id is not None:
+            query = query.filter(StudentSubmission.student_id == student_id)
 
     if lab_id is not None:
         query = query.filter(StudentSubmission.lab_work_id == lab_id)
@@ -352,6 +362,33 @@ def list_submissions(
         _submission_to_list_item(submission, latest_reports.get(submission.id))
         for submission in submissions
     ]
+
+
+def get_submission_detail(db: Session, user: User, submission_id: int) -> dict:
+    """Карточка сдачи: поля списка + комментарии (WBS 4.6.1/4.6.2)."""
+    submission = (
+        db.query(StudentSubmission)
+        .options(
+            joinedload(StudentSubmission.student),
+            joinedload(StudentSubmission.lab_work),
+        )
+        .filter(StudentSubmission.id == submission_id)
+        .first()
+    )
+    if submission is None:
+        raise ApiError(404, "NOT_FOUND", "Сдача с указанным идентификатором не найдена")
+    ensure_can_view(user, submission)
+
+    latest = _latest_reports_by_submission(db, [submission.id]).get(submission.id)
+    data = _submission_to_list_item(submission, latest)
+    comments = (
+        db.query(Comment)
+        .filter(Comment.submission_id == submission.id)
+        .order_by(Comment.created_at.asc())
+        .all()
+    )
+    data["comments"] = [comment_to_response(item) for item in comments]
+    return data
 
 
 def list_comments(db: Session, user: User, submission: StudentSubmission) -> list[Comment]:

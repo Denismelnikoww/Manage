@@ -76,6 +76,32 @@ def register(data: UserRegister, db: Session = Depends(get_db)) -> User:
     db.add(user)
     db.commit()
     db.refresh(user)
+
+    # Автоинициализация сдач для нового студента (ERD §4, правило 2)
+    if role.code == "student":
+        from app.models.lab_work import LabWork
+        from app.models.submission import StudentSubmission
+
+        works = (
+            db.query(LabWork)
+            .filter(
+                LabWork.group_name == user.group_name,
+                LabWork.is_deleted.is_(False),
+            )
+            .all()
+        )
+        for work in works:
+            db.add(
+                StudentSubmission(
+                    lab_work_id=work.id,
+                    student_id=user.id,
+                    status="not_started",
+                )
+            )
+        if works:
+            db.commit()
+            db.refresh(user)
+
     return user
 
 

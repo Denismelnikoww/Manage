@@ -105,3 +105,8 @@ class CommentResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+class SubmissionDetailResponse(SubmissionResponse):
+    """Карточка сдачи: поля списка + комментарии (WBS 4.6.1)."""
+
+    comments: list[CommentResponse] = []

@@ -12,9 +12,25 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     const response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
 
     if (!response.ok) {
-        // Пытаемся достать ошибку от FastAPI (там она в поле detail)
+        // Ошибки приходят в двух форматах: {detail} (старые эндпоинты)
+        // и {code, message, details} (новые). Поддерживаем оба.
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || `Ошибка: ${response.status}`);
+        const rawMessage = errorData.detail ?? errorData.message;
+        const message = typeof rawMessage === 'string' && rawMessage
+            ? rawMessage
+            : `Ошибка: ${response.status}`;
+
+        // Просроченный или невалидный токен: сбрасываем сессию и уводим на вход
+        if (response.status === 401) {
+            const pathname = window.location.pathname;
+            if (!pathname.startsWith('/login') && !pathname.startsWith('/register')) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/login';
+            }
+        }
+
+        throw new Error(message);
     }
 
     if (response.status === 204) return undefined as T;

@@ -13,6 +13,7 @@ from app.schemas.report import (
     PresignedDownloadResponse,
     ReportListResponse,
     ReportResponse,
+    SubmissionDetailResponse,
     SubmissionResponse,
     SubmissionUploadResponse,
 )
@@ -59,6 +60,19 @@ def get_submissions(
         student_id=student_id,
         status=status_filter,
     )
+
+
+@router.get(
+    "/{submission_id}",
+    response_model=SubmissionDetailResponse,
+    summary="Карточка сдачи: детали и комментарии",
+)
+def get_submission(
+    submission_id: int,
+    current_user: CurrentUser,
+    db: Session = Depends(get_db),
+) -> SubmissionDetailResponse:
+    return SubmissionDetailResponse(**service.get_submission_detail(db, current_user, submission_id))
 
 
 @router.patch(

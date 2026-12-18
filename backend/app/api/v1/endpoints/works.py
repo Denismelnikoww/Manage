@@ -96,7 +96,7 @@ def _to_list_item(
 def create_lab_work(
     data: LabWorkCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_teacher),
+    current_user: User = Depends(require_teacher),
 ):
     """
     Создание и публикация новой лабораторной работы.
@@ -110,6 +110,7 @@ def create_lab_work(
         deadline=data.deadline,
         group_name=data.group_name,
         is_deleted=False,
+        creator_id=current_user.id,
     )
     db.add(new_work)
     db.flush()
@@ -170,7 +171,11 @@ def get_lab_works(
 
     query = db.query(LabWork).filter(LabWork.is_deleted.is_(False))
 
-    if group_name:
+    if role_code in ("teacher", "student"):
+        own_group = current_user.group_name or group_name
+        if own_group:
+            query = query.filter(LabWork.group_name == own_group)
+    elif group_name:
         query = query.filter(LabWork.group_name == group_name)
 
     if deadline_from is not None:
