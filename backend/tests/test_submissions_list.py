@@ -157,7 +157,11 @@ def test_student_sees_only_own_submissions(
         "/api/v1/submissions?student_id=%s" % other_student.id,
         headers=auth_headers(student_user),
     )
+    # Фильтр student_id доступен только преподавателю (матрица прав)
+    assert response.status_code == 403, response.text
 
+    # Без чужого фильтра студент видит только свои сдачи
+    response = client.get("/api/v1/submissions", headers=auth_headers(student_user))
     assert response.status_code == 200, response.text
     ids = [item["id"] for item in response.json()]
     assert ids == [own.id]

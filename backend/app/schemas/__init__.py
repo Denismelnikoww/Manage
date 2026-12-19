@@ -13,6 +13,7 @@ from app.schemas.report import (
     PresignedDownloadResponse,
     ReportListResponse,
     ReportResponse,
+    SubmissionDetailResponse,
     SubmissionUploadInfo,
     SubmissionUploadResponse,
 )
@@ -40,6 +41,7 @@ __all__ = [
     "PresignedDownloadResponse",
     "ReportListResponse",
     "ReportResponse",
+    "SubmissionDetailResponse",
     "SubmissionUploadInfo",
     "SubmissionUploadResponse",
     "StatusHistoryItem",

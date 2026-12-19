@@ -23,7 +23,7 @@ class ApiError(HTTPException):
 
 
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
-    payload: dict[str, Any] = {"code": exc.code, "message": exc.message}
+    payload: dict[str, Any] = {"detail": exc.message, "code": exc.code, "message": exc.message}
     if exc.details:
         payload["details"] = exc.details
     return JSONResponse(status_code=exc.status_code, content=payload)

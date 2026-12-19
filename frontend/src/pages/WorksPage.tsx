@@ -168,6 +168,13 @@ export function WorksPage() {
             };
             setSubmissionDetails(sub);
             await loadSubmissionData(sub.id);
+        } else {
+            // У студента нет карточки сдачи по этой работе: сбрасываем
+            // данные предыдущей сдачи, иначе модалка показывает чужие детали.
+            setSubmissionDetails(null);
+            setReports([]);
+            setComments([]);
+            setHistory([]);
         }
     };
 
@@ -435,7 +442,7 @@ export function WorksPage() {
                                             )}
                                         </>
                                     ) : (
-                                        <p style={{ textAlign: 'center', color: '#666' }}>Выберите студента из списка слева</p>
+                                        <p style={{ textAlign: 'center', color: '#666' }}>{isTeacher ? 'Выберите студента из списка слева' : 'По этой работе у вас пока нет сдачи'}</p>
                                     )}
                                 </div>
                             ) : null}

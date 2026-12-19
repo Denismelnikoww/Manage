@@ -18,3 +18,16 @@ def ensure_telegram_user_columns() -> None:
                 conn.execute(text(sql))
             except Exception:  # noqa: BLE001
                 pass
+
+
+def ensure_lab_works_creator_column() -> None:
+    """Добавляет lab_works.creator_id (автор работы) для адресации уведомлений."""
+    statements = [
+        "ALTER TABLE lab_works ADD COLUMN IF NOT EXISTS creator_id INTEGER REFERENCES users(id)",
+    ]
+    with engine.begin() as conn:
+        for sql in statements:
+            try:
+                conn.execute(text(sql))
+            except Exception:  # noqa: BLE001
+                pass
