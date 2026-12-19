@@ -24,6 +24,23 @@
               "type": "pm-project",
               "state": {
                 "scope": {
+                  "kind": "folder",
+                  "path": "docs/Projects"
+                },
+                "filePath": "docs/Projects/LabFlow/LabFlow.md",
+                "anchor": "docs/Projects/LabFlow/LabFlow.md"
+              },
+              "icon": "chart-gantt",
+              "title": "Projects"
+            }
+          },
+          {
+            "id": "cdf941f8fc4e2f3e",
+            "type": "leaf",
+            "state": {
+              "type": "pm-project",
+              "state": {
+                "scope": {
                   "kind": "project",
                   "path": "docs/Projects/LabFlow/LabFlow.md"
                 },
@@ -33,9 +50,117 @@
               "icon": "chart-gantt",
               "title": "LabFlow"
             }
+          },
+          {
+            "id": "8b637aa183f7e019",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/Матрица трассировки требований (RTM).md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Матрица трассировки требований (RTM)"
+            }
+          },
+          {
+            "id": "eb1510ffc3f899b5",
+            "type": "leaf",
+            "state": {
+              "type": "pm-project-overview",
+              "state": {
+                "filePath": "docs/Projects/LabFlow/LabFlow.md"
+              },
+              "icon": "gauge",
+              "title": "LabFlow"
+            }
+          },
+          {
+            "id": "e52c57cbab22c854",
+            "type": "leaf",
+            "state": {
+              "type": "pm-project-overview",
+              "state": {
+                "filePath": "docs/Projects/LabFlow/LabFlow.md"
+              },
+              "icon": "gauge",
+              "title": "LabFlow"
+            }
+          },
+          {
+            "id": "0b470b8ec372e0d9",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "README.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "README"
+            }
+          },
+          {
+            "id": "1c6471b355d2e02d",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/Проект/Итоговый отчет/План выступления на защите.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "План выступления на защите"
+            }
+          },
+          {
+            "id": "20d6c68ceec6b927",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Quality_Assurance/Результаты тестирования для приёмки (5.1.6).md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Результаты тестирования для приёмки (5.1.6)"
+            }
+          },
+          {
+            "id": "3aa6af94f19c9730",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Quality_Assurance/Результаты тестирования для приёмки (5.1.6).md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Результаты тестирования для приёмки (5.1.6)"
+            }
+          },
+          {
+            "id": "bef5095e93ff4b85",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "docs/Проект/Итоговый отчет/Персональная трассируемость и аудит рисков.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Персональная трассируемость и аудит рисков"
+            }
           }
         ],
-        "currentTab": 1
+        "currentTab": 10
       }
     ],
     "direction": "vertical"
@@ -69,7 +194,7 @@
             "state": {
               "type": "search",
               "state": {
-                "query": "",
+                "query": "gant",
                 "matchingCase": false,
                 "explainSearch": false,
                 "collapseAll": false,
@@ -97,8 +222,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300,
-    "collapsed": true
+    "width": 300
   },
   "right": {
     "id": "7f0d12702e7d583f",
@@ -202,37 +326,47 @@
       "project-manager:Управление проектами": false
     }
   },
-  "active": "f28a1e286a913c02",
+  "active": "bef5095e93ff4b85",
   "lastOpenFiles": [
-    "docs/Проект/Управление_коммуникацией.md",
-    "file:C:/Users/lolvo/Downloads/Telegram Desktop/Управление_коммуникацией_и_архитектурное_решение.md",
-    "docs/Projects/LabFlow/_tasks/wbs-1-1-4.md",
-    "docs/Projects/LabFlow/_tasks/1.1.4.-[pm-+-аналитик]-согласование-матрицы-ролей-и-полномоч.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-5-6.md",
-    "docs/Projects/LabFlow/_tasks/4.5.6.-[qa]-чек-лист-и-тест-кейсы-доставки-уведомлений,-отка.md",
-    "docs/Проект/Оценка EVM.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6-1.md",
-    "docs/Проект/Реестр рисков.md",
-    "docs/Интеграция backend-модулей (4.6.2).md",
-    "docs/Projects/LabFlow/_tasks/4.6.1.-[аналитик---lead-dev]-сверка-openapi-контрактов-и-общ.md",
-    "docs/Projects/LabFlow/_tasks/4.6.-интеграция-модулей-и-сквозные-сценарии.md",
-    "docs/Projects/LabFlow/_tasks/4.6.3.-[frontend---backend]-сквозная-интеграция-интерфейсов-.md",
-    "docs/Projects/LabFlow/_tasks/4.4.-модуль-«отчёты-и-комментарии».md",
-    "docs/Projects/LabFlow/_tasks/4.5.-модуль-«telegram-уведомления».md",
-    "docs/Projects/LabFlow/_tasks/4.5.5.-[frontend]-интеграция-ui-привязки-telegram-с-бэкендом.md",
-    "docs/Projects/LabFlow/_tasks/4.5.4.-[frontend]-вёрстка-ui-привязки-telegram-аккаунт-и-нас.md",
-    "docs/Projects/LabFlow/_tasks/4.4.5.-[frontend]-интеграция-с-api-отчётов-и-комментариев,-и.md",
-    "docs/Projects/LabFlow/_tasks/4.3.-модуль-«статусы-работ».md",
+    "Pasted image 20261218215533.png",
+    "Pasted image 20261218215425.png",
+    "docs/Матрица трассировки требований (RTM).md",
+    "Quality_Assurance/Результаты тестирования для приёмки (5.1.6).md",
+    "docs/Проект/Итоговый отчет/План выступления на защите.md",
+    "docs/Проект/Итоговый отчет/Командная ретроспектива и реестр уроков.md",
+    "docs/Проект/Итоговый отчет/Персональная трассируемость и аудит рисков.md",
+    "Pasted image 20261218210453.png",
+    "Pasted image 20261218210328.png",
+    "Pasted image 20261218205954.png",
+    "Quality_Assurance/Тест-план и черновики тест-кейсов.md",
+    "README.md",
+    "Quality_Assurance/Сквозное E2E-тестирование (4.6.4).md",
+    "Quality_Assurance/Регрессионный прогон (5.1.3).md",
+    "Quality_Assurance/Критерии приёмки и тест-кейсы загрузки файлов (4.4.6).md",
+    "Quality_Assurance/Smoke-тесты окружения.md",
+    "Quality_Assurance/Чек-лист и тест-кейсы Telegram-уведомлений (4.5.6).md",
+    "Quality_Assurance/Чек-лист и тест-кейсы аутентификации (4.1.6).md",
+    "Quality_Assurance/Функциональное тестирование Telegram-уведомлений (4.5.7).md",
+    "Quality_Assurance/Функциональное тестирование CRUD работ и дедлайнов (4.2.7).md",
+    "Quality_Assurance/Функциональное тестирование отчётов и комментариев (4.4.7).md",
+    "Quality_Assurance/Функциональное тестирование аутентификации (4.1.7).md",
+    "Quality_Assurance/Тестовое окружение PostgreSQL.md",
+    "Quality_Assurance/Тест-кейсы статусов, переходов и прав (4.3.5).md",
+    "Quality_Assurance/Тест-кейсы CRUD работ и дедлайнов (4.2.6).md",
+    "Pasted image 20261218205403.png",
+    "docs/User Stories.md",
+    "docs/Use Cases.md",
+    "docs/Тест-кейсы загрузки файлов, прав доступа и комментариев (4.4.6).md",
+    "docs/Проект/Итоговый отчет/Портфолио артефактов проекта.md",
+    "docs/Проект/Иерархическая структура работ.md",
+    "docs/Pasted image 20261027014522.png",
+    "docs/Проект/img_3.png",
+    "docs/Проект/img_2.png",
+    "docs/Проект/img_1.png",
+    "docs/Проект/img.png",
     "frontend/src/pages/ProfilePage.tsx",
     "frontend/src/api/telegramApi.ts",
     "frontend/src/api/reportsApi.ts",
-    "docs/Projects/LabFlow/_tasks/4.4.4.-[frontend]-вёрстка-ui-загрузки-файла,-списка-отчётов-.md",
-    "docs/Матрица трассировки требований (RTM).md",
-    "docs/Projects/LabFlow/_tasks/6.1.2.-[аналитик]-трассировка-требований-к-задачам-и-тест-ке.md",
-    "docs/Projects/LabFlow/_tasks/2.1.2.-[backend]-разработка-dockerfile-и-docker-compose.yml-.md",
-    "docs/Projects/LabFlow/_tasks/4.3.3.-[frontend]-вёрстка-ui-смены-статуса-(для-преподавател.md",
-    "docs/Projects/LabFlow/_tasks/4.5.7.-[qa]-функциональное-тестирование,-баг-репорты,-верифи.md",
-    "docs/Projects/LabFlow/_tasks/wbs-4-6-4.md",
     "Без названия 1.base",
     "Без названия.base"
   ]
